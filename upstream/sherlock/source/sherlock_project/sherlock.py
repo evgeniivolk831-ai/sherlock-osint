@@ -504,7 +504,7 @@ def sherlock(
         # As WAFs advance and evolve, they will occasionally block Sherlock and
         # lead to false positives and negatives. Fingerprints should be added
         # here to filter results that fail to bypass WAFs. Fingerprints should
-        # be highly targetted. Comment at the end of each fingerprint to
+        # be highly targeted. Comment at the end of each fingerprint to
         # indicate target and date fingerprinted.
         WAFHitMsgs = [
             r'.loading-spinner{visibility:hidden}body.no-js .challenge-running{display:none}body.dark{background-color:#222;color:#d9d9d9}body.dark a{color:#fff}body.dark a:hover{color:#ee730a;text-decoration:underline}body.dark .lds-ring div{border-color:#999 transparent transparent}body.dark .font-red{color:#b20f03}body.dark', # 2024-05-13 Cloudflare
@@ -516,6 +516,10 @@ def sherlock(
             r'Client does not have access rights to the content so server is rejecting to give proper response.', # 2026-11-10 DDoS-Guard 403 page, AniWorld (#3202)
             r'SlardarWAF', # 2025-05-17 TikTok SlardarWAF / ByteDance (#2958)
             r'<title>Client Challenge</title>', # 2026-11-10 bot challenge page served with HTTP 200, Houzz (#3224)
+            r'window.POW_CHALLENGE_DATA=', # 2026-12-21 proof-of-work page served with HTTP 202, Airliners and fixya
+            r'<h1>Just a moment...</h1>', # 2026-12-21 bot check page served with HTTP 200, Realmeye
+            r'<title>Security Verification</title>', # 2026-12-21 bot check page served with HTTP 200, Apple Developer
+            r'onload="onCaptchaScriptLoaded()"', # 2026-12-21 Yandex SmartCaptcha page served with HTTP 200, igromania
         ]
 
         WAFHitHeaders = {
