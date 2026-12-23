@@ -25,7 +25,7 @@ import signal
 import pandas as pd
 import os
 import re
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from argparse import ArgumentParser, RawDescriptionHelpFormatter
 from difflib import get_close_matches
 from json import loads as json_loads
@@ -198,7 +198,8 @@ def url_host_is_valid(url: str) -> bool:
     except ValueError:
         # For example "[" or "]" in a username that is part of the host name.
         return False
-    if not host:
+    # "%" means the username put an encoded character in the host name.
+    if not host or "%" in host:
         return False
     if len(host) > 253:
         return False
@@ -312,23 +313,30 @@ def sherlock(
     # Notify caller that we are starting the query.
     query_notify.start(username)
 
-    # Normal requests
-    underlying_session = requests.session()
-
     # Limit number of workers to 20.
     # This is probably vastly overkill.
-    if len(site_data) >= 20:
-        max_workers = 20
-    else:
-        max_workers = len(site_data)
+    max_workers = min(20, max(1, len(site_data)))
 
-    # Create multi-threaded session for all requests.
-    session = SherlockFuturesSession(
+    with requests.session() as underlying_session, SherlockFuturesSession(
         max_workers=max_workers, session=underlying_session
-    )
+    ) as session:
+        return _sherlock_queries(
+            username, site_data, query_notify, dump_response, proxy, timeout, session
+        )
 
+
+def _sherlock_queries(
+    username: str,
+    site_data: dict[str, dict[str, str]],
+    query_notify: QueryNotify,
+    dump_response: bool,
+    proxy: Optional[str],
+    timeout: int,
+    session: SherlockFuturesSession,
+) -> dict[str, dict[str, str | QueryResult]]:
     # Results from analysis of all sites
     results_total = {}
+    request_futures = {}
 
     # First create futures for all requests. This allows for the requests to run in parallel
     for social_network, net_info in site_data.items():
@@ -348,7 +356,10 @@ def sherlock(
             headers.update(net_info["headers"])
 
         # URL of user on site (if it exists)
-        url = interpolate_string(net_info["url"], username.replace(' ', '%20'))
+        # Encode it, so that "?", "#" or "/" in a username cannot turn the URL
+        # into that of another user and give a false positive.
+        encoded_username = quote(username, safe="")
+        url = interpolate_string(net_info["url"], encoded_username)
 
         # Don't make request if username is invalid for the site
         # An empty username is invalid for every site, even if the site's
@@ -362,7 +373,7 @@ def sherlock(
             regex_check and re.search(regex_check, username) is None
         ) or not url_host_is_valid(url) or (
             net_info.get("urlProbe") is not None
-            and not url_host_is_valid(interpolate_string(net_info["urlProbe"], username))
+            and not url_host_is_valid(interpolate_string(net_info["urlProbe"], encoded_username))
         ):
             # No need to do the check at the site: this username is not allowed.
             results_site["status"] = QueryResult(
@@ -409,7 +420,7 @@ def sherlock(
             else:
                 # There is a special URL for probing existence separate
                 # from where the user profile normally can be found.
-                url_probe = interpolate_string(url_probe, username)
+                url_probe = interpolate_string(url_probe, encoded_username)
 
             if request is None:
                 if error_types == ["status_code"]:
@@ -454,7 +465,7 @@ def sherlock(
                 )
 
             # Store future in data for access later
-            net_info["request_future"] = future
+            request_futures[social_network] = future
 
         # Add this site's results into final dictionary with all the other results.
         results_total[social_network] = results_site
@@ -477,7 +488,7 @@ def sherlock(
             error_type: list[str] = [error_type]
 
         # Retrieve future and ensure it has finished
-        future = net_info["request_future"]
+        future = request_futures[social_network]
         r, error_text, exception_text = get_response(
             request_future=future, error_type=error_type, social_network=social_network
         )
@@ -629,7 +640,6 @@ def sherlock(
 
         # Add this site's results into final dictionary with all of the other results.
         results_total[social_network] = results_site
-
     return results_total
 
 
