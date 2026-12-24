@@ -23,6 +23,7 @@ import math
 import threading
 import signal
 import pandas as pd
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 import os
 import re
 from urllib.parse import quote, urlparse
@@ -338,6 +339,8 @@ def _sherlock_queries(
     results_total = {}
     request_futures = {}
 
+    head_fallbacks = {}
+
     # First create futures for all requests. This allows for the requests to run in parallel
     for social_network, net_info in site_data.items():
         # Results from analysis of this specific site
@@ -445,24 +448,18 @@ def _sherlock_queries(
                 allow_redirects = True
 
             # This future starts running the request in a new thread, doesn't block the main thread
+            request_kwargs = {
+                "headers": headers,
+                "allow_redirects": allow_redirects,
+                "timeout": timeout,
+                "json": request_payload,
+            }
             if proxy is not None:
-                proxies = {"http": proxy, "https": proxy}
-                future = request(
-                    url=url_probe,
-                    headers=headers,
-                    proxies=proxies,
-                    allow_redirects=allow_redirects,
-                    timeout=timeout,
-                    json=request_payload,
-                )
-            else:
-                future = request(
-                    url=url_probe,
-                    headers=headers,
-                    allow_redirects=allow_redirects,
-                    timeout=timeout,
-                    json=request_payload,
-                )
+                request_kwargs["proxies"] = {"http": proxy, "https": proxy}
+            future = request(url=url_probe, **request_kwargs)
+
+            if request == session.head and request_method is None:
+                head_fallbacks[social_network] = (url_probe, request_kwargs)
 
             # Store future in data for access later
             request_futures[social_network] = future
@@ -492,6 +489,18 @@ def _sherlock_queries(
         r, error_text, exception_text = get_response(
             request_future=future, error_type=error_type, social_network=social_network
         )
+
+        if (
+            social_network in head_fallbacks
+            and r is not None
+            and r.status_code in (405, 501)
+        ):
+            url_probe, request_kwargs = head_fallbacks[social_network]
+            r, error_text, exception_text = get_response(
+                request_future=session.get(url=url_probe, **request_kwargs),
+                error_type=error_type,
+                social_network=social_network,
+            )
 
         # Get response time for response of our request.
         try:
@@ -643,6 +652,12 @@ def _sherlock_queries(
     return results_total
 
 
+def redact_proxy_credentials(proxy: str) -> str:
+    # Greedy match: everything up to the last "@" is credentials, so a
+    # password that itself contains "@" is not partly printed.
+    return re.sub(r"^((?:[A-Za-z][A-Za-z0-9+.-]*://)?).*@", r"\1***@", proxy)
+
+
 def timeout_check(value):
     """Check Timeout Argument.
 
@@ -774,10 +789,10 @@ def write_csv_report(result_file, username, results, print_found=True, print_all
             response_time_s = result["status"].query_time
             writer.writerow(
                 [
-                    username,
-                    site,
-                    result["url_main"],
-                    result["url_user"],
+                    spreadsheet_safe(username),
+                    spreadsheet_safe(site),
+                    spreadsheet_safe(result["url_main"]),
+                    spreadsheet_safe(result["url_user"]),
                     str(result["status"].status),
                     result["http_status"],
                     "" if response_time_s is None else response_time_s,
@@ -785,15 +800,55 @@ def write_csv_report(result_file, username, results, print_found=True, print_all
             )
 
 
+def xlsx_safe(value):
+    """Remove characters that are illegal in XLSX (XML 1.0) content.
+
+    Usernames (and site data) can contain control characters which openpyxl
+    writes verbatim, producing a spreadsheet that Excel cannot open. Strip
+    them so the report stays readable. Non-string values pass through
+    unchanged.
+    """
+    if isinstance(value, str):
+        return ILLEGAL_CHARACTERS_RE.sub("", value)
+    return value
+
+
+def xlsx_hyperlink(url):
+    """Build a HYPERLINK formula for a URL.
+
+    Double quotes inside the URL (e.g. from an unusual username) would
+    otherwise terminate the formula's string literal and corrupt the cell.
+    """
+    safe_url = xlsx_safe(url).replace('"', '""')
+    return f'=HYPERLINK("{safe_url}")'
+
+
+def spreadsheet_safe(value):
+    """Neutralize spreadsheet formula injection (OWASP recommendation).
+
+    Cells whose text begins with one of = + - @ or a tab/carriage return
+    are interpreted as formulas when the report is opened in a spreadsheet
+    program. Prefix such text with an apostrophe so it stays literal.
+    """
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
+def xlsx_cell(value):
+    """Make a plain-text XLSX cell value safe: legal XML, not a formula."""
+    return spreadsheet_safe(xlsx_safe(value))
+
+
 def write_xlsx_report(result_file, username, results, print_found=True, print_all=False):
     rows = list(_report_rows(results, print_found, print_all))
     response_times = [r["status"].query_time for _, r in rows]
     DataFrame = pd.DataFrame(
         {
-            "username": [username] * len(rows),
-            "name": [site for site, _ in rows],
-            "url_main": [f'=HYPERLINK("{r["url_main"]}")' for _, r in rows],
-            "url_user": [f'=HYPERLINK("{r["url_user"]}")' for _, r in rows],
+            "username": [xlsx_cell(username)] * len(rows),
+            "name": [xlsx_cell(site) for site, _ in rows],
+            "url_main": [xlsx_hyperlink(r["url_main"]) for _, r in rows],
+            "url_user": [xlsx_hyperlink(r["url_user"]) for _, r in rows],
             "exists": [str(r["status"].status) for _, r in rows],
             "http_status": [r["http_status"] for _, r in rows],
             "response_time_s": ["" if t is None else t for t in response_times],
@@ -1010,7 +1065,7 @@ def main():
 
     # Make prompts
     if args.proxy is not None:
-        print("Using the proxy: " + args.proxy)
+        print("Using the proxy: " + redact_proxy_credentials(args.proxy))
 
     if args.no_color:
         # Disable color output.

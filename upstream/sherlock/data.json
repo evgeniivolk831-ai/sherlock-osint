@@ -70,6 +70,12 @@
     "username_claimed": "stellarix",
     "request_method": "GET"
   },
+  "Gab": {
+    "errorType": "status_code",
+    "url": "https://gab.com/{}",
+    "urlMain": "https://gab.com/",
+    "username_claimed": "a"
+  },
   "Gettr": {
     "url": "https://gettr.com/user/{}",
     "urlProbe": "https://api.gettr.com/s/uinf/{}",
@@ -92,6 +98,12 @@
     "errorType": "status_code",
     "errorCode": 404,
     "username_claimed": "samaltman"
+  },
+  "Otzovik": {
+    "errorType": "status_code",
+    "url": "https://otzovik.com/profile/{}",
+    "urlMain": "https://otzovik.com/",
+    "username_claimed": "blue"
   },
   "Poshmark": {
     "errorType": "status_code",
@@ -287,6 +299,12 @@
     "urlMain": "https://anilist.co/",
     "urlProbe": "https://graphql.anilist.co/",
     "username_claimed": "AniList"
+  },
+  "Justpaste": {
+    "errorType": "status_code",
+    "url": "https://justpaste.it/u/{}",
+    "urlMain": "https://justpaste.it",
+    "username_claimed": "test"
   },
   "Apple Developer": {
     "errorType": "status_code",
@@ -781,7 +799,7 @@
   "Chatujme.cz": {
     "errorMsg": "Tento profil bu\u010f u\u017e neexistuje",
     "errorType": "message",
-    "regexCheck": "^[a-zA-Z][a-zA-Z1-9_-]*$",
+    "regexCheck": "^[a-zA-Z][a-zA-Z0-9_-]*$",
     "url": "https://profil.chatujme.cz/{}",
     "urlMain": "https://chatujme.cz/",
     "username_claimed": "david"
@@ -2433,13 +2451,6 @@
     "urlMain": "https://www.polygon.com/",
     "username_claimed": "swiftstickler"
   },
-  "Polymart": {
-    "errorType": "response_url",
-    "errorUrl": "https://polymart.org/user/-1",
-    "url": "https://polymart.org/user/{}",
-    "urlMain": "https://polymart.org/",
-    "username_claimed": "craciu25yt"
-  },
   "Pornhub": {
     "errorType": "status_code",
     "isNSFW": true,
@@ -2491,13 +2502,6 @@
     "url": "https://proza.ru/avtor/{}",
     "urlMain": "https://proza.ru/",
     "username_claimed": "admin"
-  },
-  "PyPi": {
-    "errorType": "status_code",
-    "url": "https://pypi.org/user/{}",
-    "urlProbe": "https://pypi.org/_includes/administer-user-include/{}",
-    "urlMain": "https://pypi.org",
-    "username_claimed": "Blue"
   },
   "Python.org Discussions": {
     "errorMsg": "Oops! That page doesn’t exist or is private.",
@@ -2760,7 +2764,7 @@
   },
   "SmugMug": {
     "errorType": "status_code",
-    "regexCheck": "^[a-zA-Z]{1,35}$",
+    "regexCheck": "^[a-zA-Z0-9]{1,35}$",
     "url": "https://{}.smugmug.com",
     "urlMain": "https://smugmug.com",
     "username_claimed": "winchester"
@@ -3223,6 +3227,12 @@
     "urlMain": "https://www.vlr.gg",
     "username_claimed": "optms"
   },
+  "Wellfound": {
+    "errorType": "status_code",
+    "url": "https://wellfound.com/u/{}",
+    "urlMain": "https://wellfound.com/",
+    "username_claimed": "blue"
+  },
   "WICG Forum": {
     "errorType": "status_code",
     "regexCheck": "^(?![.-])[a-zA-Z0-9_.-]{3,20}$",
@@ -3432,12 +3442,6 @@
     "urlMain": "https://www.babyblog.ru/",
     "username_claimed": "blue"
   },
-  "chaos.social": {
-    "errorType": "status_code",
-    "url": "https://chaos.social/@{}",
-    "urlMain": "https://chaos.social/",
-    "username_claimed": "rixx"
-  },
   "couchsurfing": {
     "errorType": "status_code",
     "url": "https://www.couchsurfing.com/people/{}",
@@ -3479,14 +3483,6 @@
     "errorType": "status_code",
     "url": "https://egpu.io/forums/profile/{}/",
     "urlMain": "https://egpu.io/",
-    "username_claimed": "blue"
-  },
-  "eintracht": {
-    "errorCode": 500,
-    "errorType": "status_code",
-    "regexCheck": "^[^.]*?$",
-    "url": "https://community.eintracht.de/fans/{}",
-    "urlMain": "https://eintracht.de",
     "username_claimed": "blue"
   },
   "fixya": {
@@ -3800,6 +3796,15 @@
     "url": "https://www.znanylekarz.pl/{}",
     "urlMain": "https://znanylekarz.pl",
     "username_claimed": "janusz-nowak"
+  },
+  "Zomato": {
+    "errorType": "status_code",
+    "url": "https://www.zomato.com/pl/{}/foodjourney",
+    "urlMain": "https://www.zomato.com/",
+    "headers": {
+      "Accept-Language": "en-US,en;q=0.9"
+    },
+    "username_claimed": "deepigoyal"
   },
   "Platzi": {
     "errorType": "status_code",
